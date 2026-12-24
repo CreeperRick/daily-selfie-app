@@ -100,6 +100,18 @@ class MainActivity : Activity() {
             val user = field("Username", "user")
             val pass = field("Password", "pass", true)
             val key = field("Tailscale auth key (first time only)", "authkey", true)
+            val who = prefs.getString("user", "")!!
+            if (who.isNotEmpty()) label("Logged in as $who", 14f, "#9A9AA5")
+            action("Send waiting photos (${Upload.pending(context).listFiles()?.size ?: 0})", "#2C2C36") {
+                Toast.makeText(context, "Sending…", Toast.LENGTH_SHORT).show()
+                kotlin.concurrent.thread {
+                    val result = Upload.send(applicationContext)
+                    runOnUiThread {
+                        Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+                        if (inSettings) settings()
+                    }
+                }
+            }
             action("Log in and upload", "#FF6B5E") {
                 prefs.edit().putString("url", url.text.toString().trim())
                     .putString("user", user.text.toString().trim().lowercase())
@@ -175,7 +187,6 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         Reminder.schedule(this)
-        Upload.enqueue(this)
     }
 
     private fun download(year: Int) {

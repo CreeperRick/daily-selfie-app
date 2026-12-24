@@ -11,7 +11,6 @@ import java.time.ZoneId
 class Reminder : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         schedule(context)
-        Upload.enqueue(context)
         val prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE)
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             prefs.getString("last", "") == LocalDate.now().toString()) return
