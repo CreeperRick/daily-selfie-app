@@ -1,1 +1,32 @@
-# daily-selfie-app
+# Daily
+
+## Server
+    sudo apt install ffmpeg python3-venv
+    cd server && python3 -m venv .venv && . .venv/bin/activate
+    pip install -r requirements.txt
+    python users.py add nyrox      # repeat for each friend
+    uvicorn server:app --host $(tailscale ip -4) --port 8000
+
+To keep it running after logout or reboot, make it a systemd service.
+
+Year-end video (cron, `crontab -e`, runs 1 January at 03:00 for the previous year):
+
+    0 3 1 1 * cd /path/to/server && .venv/bin/python wrapped.py
+
+Manual: `.venv/bin/python wrapped.py 2026`. Output lands in `server/data/wrapped/`.
+
+## Tailscale (built into the app)
+Phones don't need the Tailscale app. In the admin console, under Access controls:
+
+1. Add `"tagOwners": {"tag:selfie": ["autogroup:admin"]}`.
+2. Change any allow-everything rule (source `*`) to source `autogroup:member`, or friends can reach all your devices.
+3. Add a grant: `{"src": ["tag:selfie"], "dst": ["<server IP>"], "ip": ["tcp:8000"]}`.
+
+Then under Settings > Keys, make one auth key per person: not reusable, not ephemeral, tag `tag:selfie`.
+To cut someone off, remove their device there and run `python users.py remove name`.
+
+## Phone app
+1. Install Go and, in Android Studio's SDK Manager, the NDK.
+2. Run `android\build-tailscale.bat` (once, or to update Tailscale).
+3. Open `android` in Android Studio and build the APK (arm64 phones only).
+4. In the app enter `<server IP>:8000`, username, password and auth key, then tap "Log in and upload".
