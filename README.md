@@ -7,7 +7,19 @@
     python users.py add nyrox      # repeat for each friend
     uvicorn server:app --host $(tailscale ip -4) --port 8000
 
-To keep it running after logout or reboot, make it a systemd service.
+### Start automatically on boot
+After the steps above (stop the manual server with Ctrl+C first):
+
+    sudo sh install-service.sh
+
+It now starts whenever the server powers on, and restarts if it crashes. No login needed.
+
+    systemctl status daily          # is it running?
+    journalctl -u daily -f          # live log
+    sudo systemctl restart daily    # after updating the code
+    sudo systemctl disable --now daily    # turn it off
+
+If you move the folder, run the installer again.
 
 Year-end video (cron, `crontab -e`, runs 1 January at 03:00 for the previous year):
 
