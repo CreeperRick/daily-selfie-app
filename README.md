@@ -12,6 +12,12 @@ Make an account for yourself, then one for each friend (it asks for a password, 
 
     .venv/bin/python users.py add nyrox
 
+Optional test account (username `test`, password `test1234`):
+
+    .venv/bin/python users.py add-test
+
+The password is public in this file, so remove it when you're done: `.venv/bin/python users.py remove test`.
+
 Test it (stop with Ctrl+C):
 
     .venv/bin/uvicorn server:app --host $(tailscale ip -4) --port 8000

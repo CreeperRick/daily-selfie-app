@@ -23,6 +23,14 @@ def login(request: Request):
         raise HTTPException(401)
     return name
 
+@app.post("/password")
+async def password(request: Request, user: str = Depends(login)):
+    new = (await request.body()).decode()
+    if not 8 <= len(new) <= 200:
+        raise HTTPException(400)
+    users.set_password(user, new)
+    return {"ok": True}
+
 @app.get("/me")
 def me(user: str = Depends(login)):
     return {"user": user}

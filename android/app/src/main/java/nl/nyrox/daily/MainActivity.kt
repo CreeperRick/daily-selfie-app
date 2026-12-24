@@ -112,6 +112,18 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            if (who.isNotEmpty()) {
+                label("Change password", 18f)
+                val first = field("New password (8+ characters)", "new1", true)
+                val second = field("Repeat new password", "new2", true)
+                action("Change password", "#2C2C36") {
+                    val new = first.text.toString()
+                    if (new.length < 8 || new != second.text.toString())
+                        Toast.makeText(context, "Use 8+ characters and type it the same twice", Toast.LENGTH_LONG).show()
+                    else changePassword(new)
+                }
+                label("Account", 18f)
+            }
             action("Log in and upload", "#FF6B5E") {
                 prefs.edit().putString("url", url.text.toString().trim())
                     .putString("user", user.text.toString().trim().lowercase())
@@ -163,6 +175,30 @@ class MainActivity : Activity() {
                     else -> say("Server error ${c.responseCode}")
                 }
             } catch (e: Exception) { say("Failed: " + e.message) }
+        }
+    }
+
+    private fun changePassword(new: String) {
+        kotlin.concurrent.thread {
+            var changed = false
+            val message = try {
+                val c = java.net.URL(Tail.base(this) + "/password").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"
+                c.connectTimeout = 15000
+                c.readTimeout = 30000
+                c.doOutput = true
+                c.setRequestProperty("Authorization", Upload.auth(prefs))
+                c.outputStream.use { it.write(new.toByteArray()) }
+                when (c.responseCode) {
+                    200 -> { prefs.edit().putString("pass", new).apply(); changed = true; "Password changed" }
+                    401 -> "Your current login is wrong, log in again first"
+                    else -> "Server error ${c.responseCode}"
+                }
+            } catch (e: Exception) { "Not confirmed, can't reach the server" }
+            runOnUiThread {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                if (changed && inSettings) settings()
+            }
         }
     }
 
