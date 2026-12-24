@@ -12,7 +12,7 @@ Make an account for yourself, then one for each friend (it asks for a password, 
 
     .venv/bin/python users.py add nyrox
 
-Optional test account (username `test`, password `test1234`):
+Optional test account (username `test`, password `test1234`). If your `server` folder is from an older zip, first copy the new `users.py` from `daily-selfie-app.zip` into it. Then, from that folder:
 
     .venv/bin/python users.py add-test
 
