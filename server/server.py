@@ -2,7 +2,8 @@ import base64, re, sqlite3
 from pathlib import Path
 from fastapi import Depends, FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse
-import users
+import datetime, threading
+import users, wrapped as timelapse
 
 ROOT = Path(__file__).parent / "data"
 (ROOT / "media").mkdir(parents=True, exist_ok=True)
@@ -10,6 +11,7 @@ DB = ROOT / "daily.db"
 with sqlite3.connect(DB) as c:
     c.execute("CREATE TABLE IF NOT EXISTS uploads(user TEXT, name TEXT, day TEXT, kind TEXT, PRIMARY KEY(user, name))")
 app = FastAPI()
+building = threading.Lock()
 
 def login(request: Request):
     try:
@@ -50,3 +52,22 @@ async def upload(name: str, request: Request, user: str = Depends(login)):
         c.execute("INSERT OR REPLACE INTO uploads VALUES(?,?,?,?)",
                   (user, name, name[:10], "photo"))
     return {"ok": True}
+
+def range_file(user, start, end):
+    return ROOT / "wrapped" / f"{user}-{start}_{end}.mp4"
+
+@app.post("/timelapse/{start}/{end}")
+def make(start: datetime.date, end: datetime.date, user: str = Depends(login)):
+    names = timelapse.photos(user, start, end)
+    if not names:
+        raise HTTPException(404, "no photos")
+    with building:
+        timelapse.stitch(user, names, range_file(user, start, end))
+    return {"photos": len(names)}
+
+@app.get("/timelapse/{start}/{end}")
+def fetch(start: datetime.date, end: datetime.date, user: str = Depends(login)):
+    path = range_file(user, start, end)
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="video/mp4")

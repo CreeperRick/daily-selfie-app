@@ -114,8 +114,43 @@ class MainActivity : Activity() {
                 }, prefs.getInt("hour", 19), prefs.getInt("minute", 0), true).show()
             }
             action("Download last year's wrapped", "#2C2C36") { download(LocalDate.now().year - 1) }
-            action("Download this year's wrapped", "#2C2C36") { download(LocalDate.now().year) }
+            label("Custom time lapse", 18f)
+            val from = chosen("from", LocalDate.now().withDayOfYear(1))
+            val to = chosen("to", LocalDate.now())
+            action("From: $from", "#2C2C36") { pick("from", from) }
+            action("To: $to", "#2C2C36") { pick("to", to) }
+            action("Make and download", "#FF6B5E") { makeTimelapse(from, to) }
             action("Back", "#2C2C36") { home() }
+        }
+    }
+
+    private fun chosen(key: String, fallback: LocalDate) =
+        prefs.getString(key, null)?.let { LocalDate.parse(it) } ?: fallback
+
+    private fun pick(key: String, current: LocalDate) {
+        android.app.DatePickerDialog(this, { _, y, m, d ->
+            prefs.edit().putString(key, LocalDate.of(y, m + 1, d).toString()).apply()
+            settings()
+        }, current.year, current.monthValue - 1, current.dayOfMonth).show()
+    }
+
+    private fun makeTimelapse(from: LocalDate, to: LocalDate) {
+        fun say(text: String) = runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
+        if (from.isAfter(to)) { say("\"From\" is after \"To\""); return }
+        say("Making your time lapse, keep the app open")
+        kotlin.concurrent.thread {
+            try {
+                val server = Tail.base(this)
+                val c = java.net.URL("$server/timelapse/$from/$to").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"
+                c.readTimeout = 600000
+                c.setRequestProperty("Authorization", Upload.auth(prefs))
+                when (c.responseCode) {
+                    200 -> runOnUiThread { startDownload("$server/timelapse/$from/$to", "timelapse-${from}_$to.mp4") }
+                    404 -> say("No uploaded photos in that period")
+                    else -> say("Server error ${c.responseCode}")
+                }
+            } catch (e: Exception) { say("Failed: " + e.message) }
         }
     }
 
@@ -148,16 +183,16 @@ class MainActivity : Activity() {
             val server = try { Tail.base(this) } catch (e: Exception) { null }
             runOnUiThread {
                 if (server == null) Toast.makeText(this, "Can't connect", Toast.LENGTH_LONG).show()
-                else startDownload(server, year)
+                else startDownload("$server/wrapped/$year", "wrapped-$year.mp4")
             }
         }
     }
 
-    private fun startDownload(server: String, year: Int) {
-        val request = android.app.DownloadManager.Request(android.net.Uri.parse("$server/wrapped/$year"))
+    private fun startDownload(address: String, fileName: String) {
+        val request = android.app.DownloadManager.Request(android.net.Uri.parse(address))
             .addRequestHeader("Authorization", Upload.auth(prefs))
             .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "wrapped-$year.mp4")
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
         if (android.os.Build.VERSION.SDK_INT < 29)
             requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 3)
         getSystemService(android.app.DownloadManager::class.java).enqueue(request)
